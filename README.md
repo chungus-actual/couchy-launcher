@@ -14,12 +14,11 @@ Modified in October 2026; everything else is conreo's launcher, and upstream's R
 
 </div>
 
-<img src="docs/img/fork/home.jpg" width="100%" alt="The fork's home screen: the feed line at the top left, the now-playing chip and the clock at the top right, a reel as the wallpaper, the glass dock" />
+<img src="docs/img/fork/home.jpg" width="100%" alt="The fork's home screen: the feed line at the top left, the clock at the top right, a reel as the wallpaper, and the glass dock with Plex, YouTube, Spotify, Twitch, Cold Weenie and Steam Link" />
 
 <img src="docs/img/fork/statusbar.jpg" width="100%" alt="The status bar up close: weather and the top feed item, then the playing track with previous, pause, next and the screensaver button" />
 
-<sub>Captured on an NVIDIA SHIELD TV Pro: a made-up track, the feed from Nightdrop's example server, and a
-generated reel as the wallpaper.</sub>
+<sub>Captured on an NVIDIA SHIELD TV Pro. Above, a real home screen, with <a href="https://github.com/chungus-actual/cold-weenie">Cold Weenie</a> in the dock. The status bar: a made-up track and the feed from Nightdrop's example server.</sub>
 
 ## What the fork adds
 
