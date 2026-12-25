@@ -87,6 +87,7 @@ import com.conreo.couchytv.data.networkStatusFlow
 import com.conreo.couchytv.data.nowPlayingFlow
 import com.conreo.couchytv.data.feedLineFlow
 import com.conreo.couchytv.data.feedSource
+import com.conreo.couchytv.data.playHere
 import com.conreo.couchytv.data.Reels
 import com.conreo.couchytv.data.REEL_MINUTES
 import kotlinx.coroutines.Dispatchers
@@ -292,6 +293,7 @@ fun LauncherApp(rescanTick: Int) {
     // fork: the feed line (weather + the feed's top item); polled only while visible
     val feedSrc = remember(config.feedUrl, config.feedCa, config.feedToken) { feedSource(context, config) }
     val feedLine by remember(feedSrc) { feedLineFlow(feedSrc) }.collectAsStateWithLifecycle(initialValue = null)
+    val shownPlaying = nowPlaying?.takeUnless { it.remote && feedSrc == null }
 
     // Bump on every ON_RESUME so the clock/date refresh immediately after
     // sleep — they normally only tick on minute boundaries via produceState.
@@ -739,7 +741,7 @@ fun LauncherApp(rescanTick: Int) {
                 var statusBarFocused by remember { mutableStateOf(false) }
                 val statusBarHeight by animateDpAsState(
                     // fork: something playing opens the bar even when it is set to hide
-                    targetValue = if (config.showStatusBar || statusBarFocused || nowPlaying != null) 80.dp else 4.dp,
+                    targetValue = if (config.showStatusBar || statusBarFocused || shownPlaying != null) 80.dp else 4.dp,
                     label = "statusBarHeight",
                 )
                 Box(
@@ -767,7 +769,8 @@ fun LauncherApp(rescanTick: Int) {
                         },
                         onNetworkClick = { Actions.openNetworkSettings(context) },
                         onSettingsClick = { showSettings = true },
-                        nowPlaying = nowPlaying,
+                        nowPlaying = shownPlaying,
+                        onPlayHere = feedSrc?.let { src -> suspend { playHere(src) } },
                         feedLine = if (config.showFeedLine) feedLine else null,
                         onScreensaver = { Actions.startScreensaver(context) },
                     )

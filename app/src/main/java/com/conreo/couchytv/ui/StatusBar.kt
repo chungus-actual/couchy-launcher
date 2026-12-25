@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +54,7 @@ fun StatusBar(
     nowPlaying: NowPlaying? = null,
     feedLine: FeedLine? = null,
     onScreensaver: () -> Unit = {},
+    onPlayHere: (suspend () -> String?)? = null,
 ) {
     // Optional glass panel behind the icon cluster — same look as the dock
     // panel, corners follow the roundness setting.
@@ -73,7 +80,7 @@ fun StatusBar(
       }
       if (nowPlaying != null) {
         // fork: what is playing, with its transport, left of the clock cluster
-        NowPlayingChip(nowPlaying, if (glass) cluster else Modifier, onScreensaver)
+        NowPlayingChip(nowPlaying, if (glass) cluster else Modifier, onScreensaver, onPlayHere)
         Spacer(Modifier.width(16.dp))
       }
       Row(
@@ -178,7 +185,7 @@ private fun FeedLineText(h: FeedLine, panel: Modifier) {
  * apps reaches it. Skip buttons only when the playing app offers them.
  */
 @Composable
-private fun NowPlayingChip(np: NowPlaying, panel: Modifier, onScreensaver: () -> Unit) {
+private fun NowPlayingChip(np: NowPlaying, panel: Modifier, onScreensaver: () -> Unit, onPlayHere: (suspend () -> String?)?) {
     Row(
         modifier = panel,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -210,6 +217,11 @@ private fun NowPlayingChip(np: NowPlaying, panel: Modifier, onScreensaver: () ->
                 )
             }
         }
+        if (np.remote) {
+            // it isn't playing here, so there's nothing here to control: only the offer to bring it over
+            onPlayHere?.let { PlayHereButton(it) }
+            return@Row
+        }
         if (np.canPrevious) {
             StatusIcon(icon = AppIcons.Previous, active = true, contentDescription = stringResource(R.string.fork_np_previous),
                 onClick = { np.controls.skipToPrevious() })
@@ -227,6 +239,47 @@ private fun NowPlayingChip(np: NowPlaying, panel: Modifier, onScreensaver: () ->
         // the screensaver now, instead of waiting for it (a music visualizer, if that is the screensaver)
         StatusIcon(icon = AppIcons.Visualizer, active = true, contentDescription = stringResource(R.string.fork_screensaver),
             onClick = onScreensaver)
+    }
+}
+
+/** Moves the music to this box. The chip turns into the normal one by itself once it arrives. */
+@Composable
+private fun PlayHereButton(onPlayHere: suspend () -> String?) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    Surface(
+        onClick = {
+            if (!busy) {
+                busy = true
+                failed = false
+                scope.launch {
+                    failed = onPlayHere() != null
+                    busy = false
+                }
+            }
+        },
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.White.copy(alpha = 0.12f),
+            focusedContainerColor = Color.White.copy(alpha = 0.3f),
+            contentColor = Color.White,
+            focusedContentColor = Color.White,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+    ) {
+        Text(
+            text = stringResource(
+                when {
+                    busy -> R.string.fork_np_moving
+                    failed -> R.string.fork_np_move_failed
+                    else -> R.string.fork_np_play_here
+                },
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
     }
 }
 

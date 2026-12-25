@@ -15,8 +15,8 @@ android {
         applicationId = (project.findProperty("appId") as String?) ?: "io.github.chungus_actual.couchy"
         minSdk = 21
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.0.6-fork.2"
+        versionCode = 10
+        versionName = "1.0.6-fork.4"
     }
 
     // fork: -Pbake=<dir> builds a folder in as extra assets: a feed.json there ({"url", "ca", "token"},

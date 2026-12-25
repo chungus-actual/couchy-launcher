@@ -6,6 +6,9 @@
     <string name="fork_np_play">Play</string>
     <string name="fork_np_pause">Pause</string>
     <string name="fork_np_next">Next track</string>
+    <string name="fork_np_play_here">Play here</string>
+    <string name="fork_np_moving">Moving</string>
+    <string name="fork_np_move_failed">Couldn\'t move it</string>
     <string name="fork_screensaver">Start the screensaver</string>
     <string name="fork_reels">Reels</string>
     <string name="fork_reels_sub">Every video in %1$s, one scene at a time</string>

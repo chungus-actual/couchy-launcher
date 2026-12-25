@@ -7,7 +7,7 @@ import android.os.Environment
 import java.io.File
 
 /**
- * Fork: the reels wallpaper's source. Every video file in [dir] (relative to shared storage, e.g.
+ * Fork: the reels wallpaper's source. Every video file in [dir] (relative to shared storage or a plugged-in drive, e.g.
  * "Movies/Reels"), as file URIs ExoPlayer plays in place. Drop a file in the folder and it joins the
  * rotation; nothing is copied. Needs [PERMISSION] (asked for when Reels is picked in the wallpaper
  * settings); without it the list is empty and the launcher falls through to the next wallpaper.
@@ -22,10 +22,13 @@ object Reels {
 
     fun list(dir: String): List<String> {
         @Suppress("DEPRECATION")
-        val root = File(Environment.getExternalStorageDirectory(), dir.trim('/'))
-        return root.listFiles { f -> f.isFile && f.extension.lowercase() in TYPES && f.length() > 0 }
-            ?.sortedBy { it.name }
-            ?.map { Uri.fromFile(it).toString() }
-            .orEmpty()
+        val shared = Environment.getExternalStorageDirectory()
+        // shared storage first, then any drive plugged into the box
+        val drives = File("/storage").listFiles().orEmpty().filter { it.name != "emulated" && it.name != "self" }
+        for (root in listOf(shared) + drives) {
+            val found = File(root, dir.trim('/')).listFiles { f -> f.isFile && f.extension.lowercase() in TYPES && f.length() > 0 }
+            if (!found.isNullOrEmpty()) return found.sortedBy { it.name }.map { Uri.fromFile(it).toString() }
+        }
+        return emptyList()
     }
 }

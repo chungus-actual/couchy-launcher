@@ -6,7 +6,7 @@
 
 A now-playing chip with real transport controls, a wallpaper made of your own looping videos, a line
 of household news in the status bar, a cleaner dock, and smoother edges on older Android TV boxes.
-Modified in October 2026; everything else is conreo's launcher, and upstream's README follows below.
+Modified since October 2026; everything else is conreo's launcher, and upstream's README follows below.
 
 ![License: GPLv3](https://img.shields.io/badge/license-GPLv3-blue)
 ![Fork of Couchy 1.0.6](https://img.shields.io/badge/fork%20of-Couchy%201.0.6-orange)
@@ -25,6 +25,8 @@ Modified in October 2026; everything else is conreo's launcher, and upstream's R
 | | |
 |---|---|
 | **Now playing** | A chip in the status bar while anything plays: cover, title, artist, previous / play-pause / next (skips only when the app offers them), and a button that starts the screensaver. It stays 10 minutes after a pause so you can resume from Home, and opens the status bar even when that is set to hide. D-pad Up from the apps reaches it |
+| **Play here** | Spotify on a TV also shows what your other devices are playing. The chip then offers one button, Play here, instead of controls that would do nothing. It needs the feed server, which gets a `POST /spotify/here` and answers `{"ok": true}` once it has moved the music |
+| **A tile per TV screen** | An app that offers several TV screens gets a tile for each, not one for the lot: Nightdrop's visualizer and the page it watches sit side by side, and each can be moved or hidden on its own |
 | **Reels** | A wallpaper source: every video in a folder (`Movies/Reels`) is a scene, looped for 5, 10, 15 or 30 minutes, then another at random, faded through the cover. Drop a file in and it joins the next pick. Local files get a 2 to 5 s buffer instead of the 15 s a stream needs, so a 4K reel does not pin 55 MB of heap |
 | **Feed line** | The weather and the top item from a feed server you run, at the left of the status bar, coloured by its tone. The same feed as [Nightdrop](https://github.com/chungus-actual/nightdrop) ([shape](https://github.com/chungus-actual/nightdrop/blob/main/docs/feed.md)), polled once a minute and only while Home is showing |
 | **Clean dock** | The second row no longer peeks under the dock; the full list is one Down away. Settings > Display > Peek at the next row brings it back |
@@ -53,7 +55,7 @@ build. APKs are on [Releases](https://github.com/chungus-actual/couchy-launcher/
 
 | Step | How |
 |---|---|
-| Install | `adb install couchy-launcher-1.0.6-fork.2.apk` |
+| Install | `adb install couchy-launcher-1.0.6-fork.4.apk` |
 | Make it Home | Android's home picker, or `adb shell cmd package set-home-activity io.github.chungus_actual.couchy/com.conreo.couchytv.MainActivity` |
 | Now playing | `adb shell cmd notification allow_listener io.github.chungus_actual.couchy/com.conreo.couchytv.MediaListener` (Android lists media sessions only to apps with notification access; nothing reads notifications) |
 | Reels | Settings > Wallpaper > Reels (it asks to read videos), then `adb push clip.mp4 /sdcard/Movies/Reels/`. Nightdrop's [`make_reel.py`](https://github.com/chungus-actual/nightdrop/blob/main/tools/make_reel.py) turns any video into a seamless loop |

@@ -25,6 +25,7 @@ import java.io.File
  */
 @Immutable
 data class AppEntry(
+    /** The tile's key: the package, or "package/activity class" for an app's further TV screen (fork). */
     val pkg: String,
     val label: String,
     /** 16:9 leanback banner if the app ships one, pre-rasterized (drawable released) */
@@ -108,7 +109,14 @@ object AppRepository {
         for (intent in intents) {
             for (ri in pm.queryIntentActivities(intent, 0)) {
                 val pkg = ri.activityInfo?.packageName ?: continue
-                if (pkg != context.packageName && pkg !in candidates) candidates[pkg] = ri
+                if (pkg == context.packageName) continue
+                if (pkg !in candidates) candidates[pkg] = ri
+                // fork: an app may offer several TV screens (Nightdrop: the visualizer and the page
+                // it watches). The first keeps the plain package as its key, so saved layouts still
+                // fit; each further one is "package/activity class". TV screens only: phone apps
+                // list spare LAUNCHER activities nobody wants a tile for.
+                else if (intent.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER))
+                    candidates["$pkg/${ri.activityInfo.name}"] = ri
             }
         }
 
@@ -120,13 +128,14 @@ object AppRepository {
         val entries = candidates.map { (pkg, ri) ->
             async(scanDispatcher) {
                 val ai = ri.activityInfo
-                val pkgInfo = runCatching { pm.getPackageInfo(pkg, 0) }.getOrNull()
+                val pkgInfo = runCatching { pm.getPackageInfo(ai.packageName, 0) }.getOrNull()
                 val stamp = pkgInfo?.lastUpdateTime ?: 0L
                 val firstInstall = pkgInfo?.firstInstallTime ?: 0L
                 // Size is baked into the name: a density change (or the earlier
                 // fixed-size caches) regenerates instead of loading a stale size.
-                val bannerName = "$pkg-$stamp-b$bannerW.$CACHE_EXT"
-                val iconName = "$pkg-$stamp-i128.$CACHE_EXT"
+                val fileKey = pkg.replace('/', '_')     // fork: a further screen's key has a slash
+                val bannerName = "$fileKey-$stamp-b$bannerW.$CACHE_EXT"
+                val iconName = "$fileKey-$stamp-i128.$CACHE_EXT"
 
                 previous?.get(pkg)?.takeIf { it.stamp == stamp }?.let { cached ->
                     if (cached.banner != null) validCacheNames.add(bannerName)

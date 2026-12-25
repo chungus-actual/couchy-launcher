@@ -31,6 +31,8 @@ data class NowPlaying(
     val canPrevious: Boolean,
     val canNext: Boolean,
     val controls: MediaController.TransportControls,
+    /** Playing on another device: Spotify shows what a computer is playing, and none of it is on this box. */
+    val remote: Boolean = false,
 )
 
 private const val PAUSED_FOR = 10 * 60_000L
@@ -55,6 +57,7 @@ private class Watcher(context: Context, private val emit: (NowPlaying?) -> Unit)
     private val callback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = push()
         override fun onPlaybackStateChanged(state: PlaybackState?) = push()
+        override fun onAudioInfoChanged(info: MediaController.PlaybackInfo) = pick(null)
         override fun onSessionDestroyed() = pick(null)
     }
     private val sessions = MediaSessionManager.OnActiveSessionsChangedListener { pick(it) }
@@ -89,10 +92,14 @@ private class Watcher(context: Context, private val emit: (NowPlaying?) -> Unit)
         controller = null
     }
 
+    private fun MediaController.isRemote() = playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+
     private fun pick(list: List<MediaController>?) {
         val all = list ?: runCatching { msm.getActiveSessions(component) }.getOrDefault(emptyList())
-        // the one that is playing, else the most recent
-        val c = all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: all.firstOrNull()
+        // the one that is playing here, else the most recent here. A session playing elsewhere (Spotify showing what
+        // a computer is playing) is only kept to hear about it moving to this box
+        val here = all.filterNot { it.isRemote() }
+        val c = here.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: here.firstOrNull() ?: all.firstOrNull()
         if (c?.sessionToken != controller?.sessionToken) {
             controller?.unregisterCallback(callback)
             controller = c
@@ -106,8 +113,9 @@ private class Watcher(context: Context, private val emit: (NowPlaying?) -> Unit)
         val m = c?.metadata
         val st = c?.playbackState
         if (c == null || m == null || st == null) { emit(null); return }
+        val remote = c.isRemote()
         val playing = st.state == PlaybackState.STATE_PLAYING || st.state == PlaybackState.STATE_BUFFERING
-        val recentPause = st.state == PlaybackState.STATE_PAUSED &&
+        val recentPause = !remote && st.state == PlaybackState.STATE_PAUSED &&
             SystemClock.elapsedRealtime() - st.lastPositionUpdateTime < PAUSED_FOR
         val title = m.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         if ((!playing && !recentPause) || title.isEmpty()) { emit(null); return }
@@ -120,6 +128,7 @@ private class Watcher(context: Context, private val emit: (NowPlaying?) -> Unit)
             canPrevious = st.actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canNext = st.actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             controls = c.transportControls,
+            remote = remote,
         ))
     }
 

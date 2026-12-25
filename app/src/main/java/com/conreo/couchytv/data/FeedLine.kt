@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -67,6 +68,25 @@ fun feedLineFlow(source: FeedSource?): Flow<FeedLine?> = if (source == null) flo
     }
 }.flowOn(Dispatchers.IO).distinctUntilChanged()
 
+/** Asks the feed server to bring what's playing elsewhere to this box. Null when it did, else why not. */
+suspend fun playHere(src: FeedSource): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        val c = URL(src.url + "/spotify/here").openConnection() as HttpURLConnection
+        if (c is HttpsURLConnection && src.caPem.isNotEmpty()) c.sslSocketFactory = trusting(src.caPem)
+        if (src.token.isNotEmpty()) c.setRequestProperty("Authorization", "Bearer ${src.token}")
+        c.requestMethod = "POST"
+        c.connectTimeout = 4000
+        c.readTimeout = 30000      // waking the receiver takes a while
+        try {
+            if (c.responseCode != 200) return@runCatching "HTTP ${c.responseCode}"
+            val o = JSONObject(c.inputStream.bufferedReader().readText())
+            if (o.optBoolean("ok")) null else str(o, "reason").ifEmpty { "refused" }
+        } finally {
+            c.disconnect()
+        }
+    }.getOrElse { it.message ?: "failed" }
+}
+
 private fun fetch(src: FeedSource): FeedLine? {
     val c = URL(src.url + "/ambient").openConnection() as HttpURLConnection
     if (c is HttpsURLConnection && src.caPem.isNotEmpty()) c.sslSocketFactory = trusting(src.caPem)
@@ -81,10 +101,12 @@ private fun fetch(src: FeedSource): FeedLine? {
             "${wx.optInt("temp")}°" + str(wx, "sky").let { if (it.isEmpty()) "" else " ${it.lowercase()}" }
         else ""
         val top = o.optJSONArray("items")?.optJSONObject(0)
+        val (kicker, headline) = saidOnce(top?.let { str(it, "kicker") }.orEmpty(),
+                                          top?.let { str(it, "headline") }.orEmpty())
         return FeedLine(
             weather = weather,
-            kicker = top?.let { str(it, "kicker") }.orEmpty(),
-            headline = top?.let { str(it, "headline") }.orEmpty(),
+            kicker = kicker,
+            headline = headline,
             tone = top?.let { str(it, "tone") }.orEmpty(),
         )
     } finally {
@@ -94,6 +116,24 @@ private fun fetch(src: FeedSource): FeedLine? {
 
 /** A string field; "" when missing or JSON null (optString would say "null"). */
 private fun str(o: JSONObject, key: String): String = if (o.isNull(key)) "" else o.optString(key)
+
+/**
+ * The kicker and the headline sit on one line, so the word is said once: kicker "Bins" with "Bins go
+ * out tonight" read "Bins Bins go out tonight". A headline that opens with the kicker loses that word
+ * (the kicker keeps its tone color: "Bins" + "go out tonight"); one that names it later ("Plex" with
+ * "New in Plex: Dune") drops the kicker; otherwise both stand.
+ */
+internal fun saidOnce(kicker: String, headline: String): Pair<String, String> {
+    val k = kicker.trim()
+    if (k.isEmpty()) return kicker to headline
+    val m = Regex("(?<![\\w])" + Regex.escape(k) + "(?![\\w])", RegexOption.IGNORE_CASE).find(headline)
+        ?: return kicker to headline
+    if (m.range.first == 0) {
+        val rest = headline.substring(m.range.last + 1).trimStart(' ', ':', ',', '-', '·')
+        if (rest.isNotEmpty()) return kicker to rest
+    }
+    return "" to headline
+}
 
 @Volatile private var tls: Pair<String, SSLSocketFactory>? = null
 

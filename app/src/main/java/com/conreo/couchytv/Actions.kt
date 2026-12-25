@@ -12,9 +12,17 @@ object Actions {
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
+    /** Fork: the package behind a tile. A tile for an app's further TV screen is
+     *  "package/activity class" (AppRepository.scan); every other tile is the package itself. */
+    private fun packageOf(tile: String) = tile.substringBefore('/')
+
     fun launchApp(context: Context, pkg: String) {
         val pm = context.packageManager
-        val intent = pm.getLeanbackLaunchIntentForPackage(pkg)
+        val intent = if ('/' in pkg) {
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+                .setClassName(packageOf(pkg), pkg.substringAfter('/'))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else pm.getLeanbackLaunchIntentForPackage(pkg)
             ?: pm.getLaunchIntentForPackage(pkg)
         if (intent != null) {
             runCatching { context.startActivity(intent) }
@@ -27,7 +35,7 @@ object Actions {
             context.startActivity(
                 Intent(
                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:$pkg")
+                    Uri.parse("package:${packageOf(pkg)}")
                 )
             )
         }
@@ -35,14 +43,14 @@ object Actions {
 
     fun uninstall(context: Context, pkg: String) {
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+            context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${packageOf(pkg)}")))
         }
     }
 
     /** Best-effort: clears the app from cached memory. True force-stop is in App info. */
     fun close(context: Context, pkg: String) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-        runCatching { am.killBackgroundProcesses(pkg) }
+        runCatching { am.killBackgroundProcesses(packageOf(pkg)) }
     }
 
     /**
